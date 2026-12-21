@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mozart's Musical Dice Game (K. 516f) — Mandelbrot Edition</title>
+  <style>
+    :root {
+      --bg: #f6efe2;
+      --paper: #fcf8ef;
+      --ink: #2b2118;
+      --muted: #6c5a49;
+      --gold: #b38728;
+      --gold-light: #e7cf8f;
+      --accent: #7a2e2e;
+      --accent-hover: #5e2121;
+      --border: #d8c8ad;
+      --active: #fff3cf;
+      --shadow: 0 6px 20px rgba(43, 33, 24, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      background: radial-gradient(circle at top, #fbf6ec 0%, var(--bg) 60%, #eadec8 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    .app {
+      max-width: 1140px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.7rem, 3vw, 2.5rem);
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-style: italic;
+      font-size: 1.02rem;
+    }
+
+    .fractal-panel {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: minmax(280px, 440px) 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 820px) {
+      .fractal-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #1a1410;
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.35);
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #mandelCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 3 / 2;
+    }
+
+    .fractal-info h2 {
+      margin: 0 0 6px;
+      font-size: 1.18rem;
+      color: var(--accent);
+    }
+
+    .fractal-info p {
+      margin: 0 0 12px;
+      font-size: 0.92rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .coord-readout {
+      font-family: "Courier New", monospace;
+      font-size: 0.88rem;
+      background: #f3ead8;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .presets button {
+      font-size: 0.82rem;
+      padding: 5px 10px;
+    }
+
+    .controls {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      position: sticky;
+      top: 12px;
+      z-index: 10;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fffaf0;
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover { background: #f2e6cf; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.gold {
+      background: linear-gradient(135deg, #c69a38, #9e741f);
+      color: #fff;
+      border-color: #9e741f;
+    }
+    button.gold:hover { filter: brightness(0.95); }
+
+    .setting {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    select, input[type="range"], input[type="text"] {
+      font-family: inherit;
+      accent-color: var(--accent);
+    }
+
+    select, input[type="text"] {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 3px 10px rgba(43, 33, 24, 0.05);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+    }
+
+    .card.active {
+      background: var(--active);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(179, 135, 40, 0.25);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+      gap: 6px;
+    }
+
+    .m-num {
+      font-weight: bold;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .badges {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .badge {
+      background: #efe3cb;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 0.74rem;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .key-badge {
+      background: #e9d9d9;
+      border-color: #d2b4b4;
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    .meter-badge {
+      background: #f5ebd4;
+      border-color: var(--gold-light);
+      color: #5b4312;
+      font-weight: bold;
+    }
+
+    .orbit-badge {
+      background: #e3eceb;
+      border-color: #b4ccc9;
+      color: #214a46;
+      font-family: "Courier New", monospace;
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .mini-play {
+      padding: 2px 8px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+
+    svg.staff {
+      width: 100%;
+      height: 62px;
+      display: block;
+      background: #fffdf8;
+      border: 1px solid #eadfc9;
+      border-radius: 6px;
+    }
+
+    .share-bar {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.92rem;
+    }
+
+    .share-bar input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      font-family: "Courier New", monospace;
+      font-size: 0.88rem;
+    }
+
+    .status {
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-left: 6px;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Mozart’s Musical Dice Game &amp; the Mandelbrot Set</h1>
+      <p>K. 516f — <span id="headerMeasureCount">125</span> bars across all 12 harmonic minor keys (1/8–19/8), sculpted by z<sub>n+1</sub> = z<sub>n</sub><sup>2</sup> + c</p>
+    </header>
+
+    <section class="fractal-panel">
+      <div class="canvas-wrap">
+        <canvas id="mandelCanvas" width="420" height="280"></canvas>
+      </div>
+      <div class="fractal-info">
+        <h2>Mandelbrot Orbit Composer</h2>
+        <p>
+          Click or drag anywhere on the Mandelbrot set to pick a complex seed <strong>c</strong>.
+          The golden trajectory shows the <span id="orbitTextCount">125</span>-step orbit <em>z<sub>n+1</sub> = z<sub>n</sub><sup>2</sup> + c</em>
+          feeding directly into the composition’s harmonic shifts, rhythm, and dynamics.
+        </p>
+        <div class="coord-readout">
+          <span id="cReadout">c = -0.7436 + 0.1319i</span>
+          <span id="escapeReadout">Orbit: bounded (125 steps)</span>
+        </div>
+        <div class="presets">
+          <button type="button" data-re="-0.7436" data-im="0.1319">Seahorse Valley</button>
+          <button type="button" data-re="0.285" data-im="0.01">Elephant Valley</button>
+          <button type="button" data-re="-0.12" data-im="0.74">Period-3 Bulb</button>
+          <button type="button" data-re="-1.25" data-im="0.02">Feigenbaum Tip</button>
+          <button type="button" data-re="-0.52" data-im="-0.57">Spiral Edge</button>
+        </div>
+        <label class="setting">
+          Mandelbrot Mode:
+          <select id="mandelModeSel">
+            <option value="pure">Pure Mandelbrot (drives Dice, Keys &amp; Meters)</option>
+            <option value="hybrid">Hybrid (Dice + Fractal Pitch/Dynamics)</option>
+            <option value="off">Off (Random Dice Only)</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="btn-group">
+        <button id="rollBtn" class="gold">🎲 Roll All <span id="rollBtnCount">125</span> Dice</button>
+        <button id="rerollKeysBtn">🗝 Re-roll Keys</button>
+        <button id="rerollMetersBtn">⏱ Re-roll Meters</button>
+        <button id="playBtn" class="primary">▶ Play Piece</button>
+        <button id="stopBtn">■ Stop</button>
+        <button id="exportMidiBtn">💾 Export .MIDI</button>
+        <label class="setting">
+          <input type="checkbox" id="loopChk" /> Loop
+        </label>
+      </div>
+
+      <div class="btn-group">
+        <label class="setting">
+          Measures: <span id="measureCountVal">125</span>
+          <input type="range" id="measureRange" min="5" max="125" value="125" />
+        </label>
+        <label class="setting">
+          Key Mode:
+          <select id="keyModeSel">
+            <option value="measure">Key per Measure</option>
+            <option value="phrase">Key per 8-Bar Phrase</option>
+            <option value="piece">Key (Whole Piece)</option>
+          </select>
+        </label>
+        <label class="setting">
+          Voice:
+          <select id="voiceSel">
+            <option value="harpsichord" selected>Harpsichord</option>
+            <option value="cello">Cello</option>
+            <option value="strings">String Ensemble</option>
+            <option value="pizzicato">Pizzicato Strings</option>
+          </select>
+        </label>
+        <label class="setting">
+          Tempo (♩=eighth): <span id="bpmVal">132</span> BPM
+          <input type="range" id="bpmRange" min="50" max="150" value="132" />
+        </label>
+      </div>
+    </section>
+
+    <section id="grid" class="grid"></section>
+
+    <section class="share-bar">
+      <strong>Piece Code:</strong>
+      <input type="text" id="codeInput" placeholder="rolls|keys|meters|cRe,cIm" />
+      <button id="loadBtn">Load Code</button>
+      <button id="copyBtn">Copy Code</button>
+      <span id="status" class="status"></span>
+    </section>
+
+    <footer>
+      Click any measure card to re-roll just that bar, or click its small ▶ button to audition it.
+    </footer>
+  </div>
+
+  <script>
+    const MIN_MEASURES = 5;
+    const MAX_MEASURES = 125;
+    const MIN_BPM = 50;
+    const MAX_BPM = 150;
+
+    function randomMeasureCount() {
+      return MIN_MEASURES + Math.floor(Math.random() * (MAX_MEASURES - MIN_MEASURES + 1));
+    }
+
+    function randomBpm() {
+      return MIN_BPM + Math.floor(Math.random() * (MAX_BPM - MIN_BPM + 1));
+    }
+
+    function setBpm(bpm) {
+      const clamped = Math.max(MIN_BPM, Math.min(MAX_BPM, parseInt(bpm, 10) || 100));
+      const range = document.getElementById("bpmRange");
+      const label = document.getElementById("bpmVal");
+      range.value = clamped;
+      label.textContent = clamped;
+    }
+
+    let totalMeasures = randomMeasureCount();
+    const MIN_EIGHTHS = 1;
+    const MAX_EIGHTHS = 19;
+
+    const NOTE_NAMES = ["A", "B♭", "B", "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯"];
+    const KEY_NAMES = NOTE_NAMES.map(n => n + "m");
+
+    const K516F = [
+      [96, 22, 141, 41, 105, 122, 11, 30, 70, 121, 26, 9, 112, 49, 109, 14],
+      [32, 6, 128, 63, 146, 46, 134, 81, 117, 39, 126, 56, 174, 18, 116, 83],
+      [69, 95, 158, 13, 153, 55, 110, 24, 66, 139, 15, 132, 73, 58, 145, 79],
+      [40, 17, 113, 85, 161, 2, 159, 100, 90, 176, 7, 34, 67, 160, 52, 170],
+      [148, 74, 163, 45, 80, 97, 36, 107, 25, 143, 64, 125, 76, 136, 1, 93],
+      [104, 157, 27, 167, 154, 68, 118, 91, 138, 71, 150, 29, 101, 162, 23, 151],
+      [152, 60, 171, 53, 99, 133, 21, 127, 16, 155, 57, 175, 43, 168, 89, 172],
+      [119, 84, 114, 50, 140, 86, 169, 94, 120, 88, 48, 166, 51, 115, 72, 111],
+      [98, 142, 42, 156, 75, 129, 62, 123, 65, 77, 19, 82, 137, 38, 149, 8],
+      [3, 87, 165, 61, 135, 47, 147, 33, 102, 4, 31, 164, 144, 59, 173, 78],
+      [54, 130, 10, 103, 28, 37, 106, 5, 35, 20, 108, 92, 12, 124, 44, 131]
+    ];
+
+    const HARMONY = [
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [57, 60, 64, 69, 72] },
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [60, 64, 69, 72, 76] },
+      { rootOffset: 7,  quality: "7",   bass: 40, tones: [59, 64, 68, 71, 74] },
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [57, 60, 64, 69, 72] },
+      { rootOffset: 5,  quality: "m",   bass: 50, tones: [57, 62, 65, 69, 74] },
+      { rootOffset: 2,  quality: "dim", bass: 47, tones: [59, 62, 65, 71, 74] },
+      { rootOffset: 7,  quality: "7",   bass: 40, tones: [59, 64, 68, 71, 74] },
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [57, 60, 64, 69] },
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [60, 64, 69, 72] },
+      { rootOffset: 5,  quality: "m",   bass: 50, tones: [57, 62, 65, 74, 77] },
+      { rootOffset: 7,  quality: "7",   bass: 40, tones: [59, 64, 68, 71, 74] },
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [57, 60, 64, 69, 72] },
+      { rootOffset: 8,  quality: "",    bass: 41, tones: [57, 60, 65, 69, 72] },
+      { rootOffset: 5,  quality: "m",   bass: 50, tones: [62, 65, 69, 74, 77] },
+      { rootOffset: 7,  quality: "7",   bass: 40, tones: [59, 64, 68, 71, 74] },
+      { rootOffset: 0,  quality: "m",   bass: 45, tones: [57, 60, 64, 69] }
+    ];
+
+    const C_RE_MIN = -2.1;
+    const C_RE_MAX = 0.9;
+    const C_IM_MIN = -1.0;
+    const C_IM_MAX = 1.0;
+
+    let mandelC = { re: -0.7436, im: 0.1319 };
+    let mandelOrbit = [];
+    let escapeStep = null;
+    let mandelBaseImage = null;
+
+    let rolls = [];
+    let keyOffsets = [];
+    let timeSigs = [];
+    let audioCtx = null;
+    let isPlaying = false;
+    let timerId = null;
+    let currentMeasure = 0;
+
+    const canvas = document.getElementById("mandelCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function updateMeasureLabels() {
+      document.getElementById("headerMeasureCount").textContent = totalMeasures;
+      document.getElementById("orbitTextCount").textContent = totalMeasures;
+      document.getElementById("rollBtnCount").textContent = totalMeasures;
+      document.getElementById("measureCountVal").textContent = totalMeasures;
+      document.getElementById("measureRange").value = totalMeasures;
+    }
+
+    function setTotalMeasures(newCount) {
+      const clamped = Math.max(MIN_MEASURES, Math.min(MAX_MEASURES, parseInt(newCount, 10) || randomMeasureCount()));
+      if (clamped === totalMeasures) return;
+      if (isPlaying) stopPlayback();
+
+      totalMeasures = clamped;
+      updateMeasureLabels();
+      computeMandelbrotOrbit(mandelC.re, mandelC.im);
+
+      const mandelMode = document.getElementById("mandelModeSel").value;
+      if (mandelMode === "pure") {
+        applyMandelbrotToSequence();
+      } else {
+        while (rolls.length < totalMeasures) rolls.push(rollTwoDice());
+        rolls = rolls.slice(0, totalMeasures);
+
+        const keyMode = document.getElementById("keyModeSel").value;
+        while (keyOffsets.length < totalMeasures) {
+          if (keyMode === "piece") {
+            keyOffsets.push(keyOffsets[0] ?? randomKeyOffset());
+          } else if (keyMode === "phrase") {
+            const idx = keyOffsets.length;
+            keyOffsets.push(idx % 8 === 0 ? randomKeyOffset() : (keyOffsets[idx - 1] ?? randomKeyOffset()));
+          } else {
+            keyOffsets.push(randomKeyOffset());
+          }
+        }
+        keyOffsets = keyOffsets.slice(0, totalMeasures);
+
+        while (timeSigs.length < totalMeasures) timeSigs.push(randomTimeSig());
+        timeSigs = timeSigs.slice(0, totalMeasures);
+      }
+
+      drawMandelbrotOverlay(-1);
+      render();
+      document.getElementById("status").textContent = `Composition length set to ${totalMeasures} measures.`;
+    }
+
+    function computeMandelbrotOrbit(cRe, cIm) {
+      const orbit = [];
+      let zr = 0;
+      let zi = 0;
+      let escapedAt = null;
+      const maxIter = totalMeasures;
+
+      for (let i = 0; i < maxIter; i++) {
+        const zr2 = zr * zr - zi * zi + cRe;
+        const zi2 = 2 * zr * zi + cIm;
+        zr = zr2;
+        zi = zi2;
+        const mag = Math.sqrt(zr * zr + zi * zi);
+
+        if (mag > 2 && escapedAt === null) {
+          escapedAt = i + 1;
+        }
+        const safeMag = Math.min(mag, 2.0);
+        const angle = Math.atan2(zi, zr);
+        orbit.push({
+          re: Number.isFinite(zr) ? Math.max(-2, Math.min(2, zr)) : Math.cos(angle) * 2,
+          im: Number.isFinite(zi) ? Math.max(-2, Math.min(2, zi)) : Math.sin(angle) * 2,
+          mag: Number.isFinite(mag) ? safeMag : 2.0,
+          angle: Number.isFinite(angle) ? angle : 0,
+          escaped: escapedAt !== null
+        });
+
+        if (Math.abs(zr) > 4 || Math.abs(zi) > 4) {
+          zr = Math.cos(angle + i * 0.618) * 0.85;
+          zi = Math.sin(angle + i * 0.618) * 0.85;
+        }
+      }
+
+      mandelOrbit = orbit;
+      escapeStep = escapedAt;
+
+      const sign = cIm >= 0 ? "+" : "-";
+      document.getElementById("cReadout").textContent =
+        `c = ${cRe.toFixed(4)} ${sign} ${Math.abs(cIm).toFixed(4)}i`;
+      document.getElementById("escapeReadout").textContent =
+        escapedAt ? `Escaped at M${escapedAt} (folded)` : `Orbit: bounded (${totalMeasures} steps)`;
+    }
+
+    function renderMandelbrotBase() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+      const maxIter = 80;
+
+      for (let py = 0; py < h; py++) {
+        const cIm = C_IM_MIN + (py / h) * (C_IM_MAX - C_IM_MIN);
+        for (let px = 0; px < w; px++) {
+          const cRe = C_RE_MIN + (px / w) * (C_RE_MAX - C_RE_MIN);
+          let zr = 0;
+          let zi = 0;
+          let iter = 0;
+          while (zr * zr + zi * zi <= 4 && iter < maxIter) {
+            const tmp = zr * zr - zi * zi + cRe;
+            zi = 2 * zr * zi + cIm;
+            zr = tmp;
+            iter++;
+          }
+          const idx = (py * w + px) * 4;
+          if (iter === maxIter) {
+            data[idx] = 28;
+            data[idx + 1] = 21;
+            data[idx + 2] = 16;
+            data[idx + 3] = 255;
+          } else {
+            const t = iter / maxIter;
+            data[idx] = Math.round(45 + 195 * Math.pow(t, 0.55));
+            data[idx + 1] = Math.round(28 + 145 * Math.pow(t, 0.72));
+            data[idx + 2] = Math.round(22 + 78 * Math.pow(t, 0.9));
+            data[idx + 3] = 255;
+          }
+        }
+      }
+      mandelBaseImage = img;
+    }
+
+    function cToCanvas(re, im) {
+      return {
+        x: ((re - C_RE_MIN) / (C_RE_MAX - C_RE_MIN)) * canvas.width,
+        y: ((im - C_IM_MIN) / (C_IM_MAX - C_IM_MIN)) * canvas.height
+      };
+    }
+
+    function drawMandelbrotOverlay(activeIdx = -1) {
+      if (!mandelBaseImage) renderMandelbrotBase();
+      ctx.putImageData(mandelBaseImage, 0, 0);
+
+      if (mandelOrbit.length > 0) {
+        ctx.beginPath();
+        const start = cToCanvas(mandelC.re, mandelC.im);
+        ctx.moveTo(start.x, start.y);
+        for (let i = 0; i < mandelOrbit.length; i++) {
+          const p = cToCanvas(mandelOrbit[i].re, mandelOrbit[i].im);
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = "rgba(255, 243, 207, 0.55)";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        for (let i = 0; i < mandelOrbit.length; i++) {
+          const p = cToCanvas(mandelOrbit[i].re, mandelOrbit[i].im);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, i === activeIdx ? 5 : 2, 0, Math.PI * 2);
+          ctx.fillStyle = i === activeIdx ? "#ffdd66" : "rgba(231, 207, 143, 0.85)";
+          ctx.fill();
+          if (i === activeIdx) {
+            ctx.strokeStyle = "#7a2e2e";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+      }
+
+      const cp = cToCanvas(mandelC.re, mandelC.im);
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#b38728";
+      ctx.fill();
+      ctx.strokeStyle = "#fffaf0";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function applyMandelbrotToSequence() {
+      const mode = document.getElementById("mandelModeSel").value;
+      if (mode !== "pure") return;
+
+      rolls = mandelOrbit.map(pt => {
+        const norm = Math.min(1, Math.max(0, pt.mag / 2));
+        return 2 + Math.floor(norm * 10.99);
+      });
+
+      const keyMode = document.getElementById("keyModeSel").value;
+      if (keyMode === "piece") {
+        const k = Math.floor((((mandelC.re - C_RE_MIN) / (C_RE_MAX - C_RE_MIN)) * 12)) % 12;
+        keyOffsets = Array(totalMeasures).fill(Math.max(0, k));
+      } else if (keyMode === "phrase") {
+        keyOffsets = [];
+        let k = 0;
+        for (let i = 0; i < totalMeasures; i++) {
+          if (i % 8 === 0) {
+            const angNorm = (mandelOrbit[i].angle + Math.PI) / (2 * Math.PI);
+            k = Math.floor(angNorm * 12) % 12;
+          }
+          keyOffsets.push(k);
+        }
+      } else {
+        keyOffsets = mandelOrbit.map(pt => {
+          const angNorm = (pt.angle + Math.PI) / (2 * Math.PI);
+          return Math.floor(angNorm * 12) % 12;
+        });
+      }
+
+      timeSigs = mandelOrbit.map(pt => {
+        const norm = (pt.im + 2) / 4;
+        return MIN_EIGHTHS + Math.min(MAX_EIGHTHS - MIN_EIGHTHS, Math.floor(Math.max(0, norm) * (MAX_EIGHTHS - MIN_EIGHTHS + 1)));
+      });
+    }
+
+    function setMandelC(re, im, updateUI = true) {
+      mandelC = {
+        re: Math.max(C_RE_MIN, Math.min(C_RE_MAX, re)),
+        im: Math.max(C_IM_MIN, Math.min(C_IM_MAX, im))
+      };
+      computeMandelbrotOrbit(mandelC.re, mandelC.im);
+      applyMandelbrotToSequence();
+      drawMandelbrotOverlay(isPlaying ? currentMeasure : -1);
+      if (updateUI) render();
+    }
+
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    function rollTwoDice() {
+      return (1 + Math.floor(Math.random() * 6)) + (1 + Math.floor(Math.random() * 6));
+    }
+
+    function randomKeyOffset() {
+      return Math.floor(Math.random() * 12);
+    }
+
+    function randomTimeSig() {
+      return MIN_EIGHTHS + Math.floor(Math.random() * (MAX_EIGHTHS - MIN_EIGHTHS + 1));
+    }
+
+    function generateKeys() {
+      const mode = document.getElementById("keyModeSel").value;
+      if (mode === "piece") {
+        const k = randomKeyOffset();
+        keyOffsets = Array(totalMeasures).fill(k);
+      } else if (mode === "phrase") {
+        keyOffsets = [];
+        let k = randomKeyOffset();
+        for (let i = 0; i < totalMeasures; i++) {
+          if (i % 8 === 0) k = randomKeyOffset();
+          keyOffsets.push(k);
+        }
+      } else {
+        keyOffsets = Array.from({ length: totalMeasures }, () => randomKeyOffset());
+      }
+    }
+
+    function generateMeters() {
+      timeSigs = Array.from({ length: totalMeasures }, () => randomTimeSig());
+    }
+
+    function initRolls() {
+      totalMeasures = randomMeasureCount();
+      setBpm(randomBpm());
+      updateMeasureLabels();
+      computeMandelbrotOrbit(mandelC.re, mandelC.im);
+      const mandelMode = document.getElementById("mandelModeSel").value;
+      if (mandelMode === "pure") {
+        applyMandelbrotToSequence();
+      } else {
+        rolls = Array.from({ length: totalMeasures }, () => rollTwoDice());
+        generateKeys();
+        generateMeters();
+      }
+      drawMandelbrotOverlay(-1);
+    }
+
+    function wrapBassForCello(midi) {
+      let n = midi;
+      while (n < 36) n += 12;
+      while (n > 49) n -= 12;
+      return n;
+    }
+
+    function getMeasureNotes(idx, diceSum) {
+      const col = idx % 16;
+      const id = K516F[diceSum - 2][col];
+      const h = HARMONY[col];
+      const keyOffset = keyOffsets[idx] ?? 0;
+      const beatsPerBar = timeSigs[idx] ?? 4;
+      const mandelMode = document.getElementById("mandelModeSel").value;
+      const pt = mandelOrbit[idx] || { re: 0, im: 0, mag: 0, angle: 0 };
+
+      const chordName = NOTE_NAMES[(h.rootOffset + keyOffset) % 12] + h.quality;
+      const keyName = KEY_NAMES[keyOffset];
+      const meterName = `${beatsPerBar}/8`;
+
+      const bass = wrapBassForCello(h.bass + keyOffset);
+      const melShift = keyOffset > 6 ? keyOffset - 12 : keyOffset;
+      const t = h.tones.map(m => m + melShift);
+
+      const dynScale = mandelMode === "off" ? 1 : (0.78 + 0.35 * (pt.mag / 2));
+      const fractalToneShift = mandelMode === "off" ? 0 : Math.round(pt.im * 2);
+
+      const events = [];
+      const fifth = bass + 7;
+      const octave = bass + 12;
+      for (let b = 0; b < beatsPerBar; b++) {
+        if (b === 0) {
+          events.push({ midi: bass, beat: b, dur: Math.min(0.95, beatsPerBar), vel: 0.44 * dynScale });
+        } else if (b % 2 === 0) {
+          events.push({ midi: octave, beat: b, dur: 0.90, vel: 0.30 * dynScale });
+        } else {
+          events.push({ midi: fifth, beat: b, dur: 0.85, vel: 0.23 * dynScale });
+        }
+      }
+
+      if (col === 7 || col === 15 || idx === totalMeasures - 1) {
+        events.push({ midi: t[0] + 12, beat: 0, dur: Math.max(0.6, beatsPerBar - 0.25), vel: 0.56 * dynScale });
+        return { id, chord: chordName, key: keyName, meter: meterName, beatsPerBar, events, zMag: pt.mag };
+      }
+
+      const pattern = id % 4;
+      const pick = (offset) => t[Math.abs(id + offset + fractalToneShift) % t.length];
+
+      if (pattern === 0) {
+        for (let b = 0; b < beatsPerBar; b++) {
+          events.push({
+            midi: pick(b),
+            beat: b,
+            dur: 0.9,
+            vel: (b === 0 ? 0.56 : (b % 2 === 0 ? 0.50 : 0.43)) * dynScale
+          });
+        }
+      } else if (pattern === 1) {
+        const steps = beatsPerBar * 2;
+        for (let i = 0; i < steps; i++) {
+          const toneIdx = i === 4 ? 4 : i;
+          events.push({
+            midi: pick(toneIdx),
+            beat: i * 0.5,
+            dur: 0.47,
+            vel: (i % 2 === 0 ? 0.52 : 0.36) * dynScale
+          });
+        }
+      } else if (pattern === 2) {
+        let b = 0;
+        let step = 0;
+        while (b < beatsPerBar) {
+          const rem = beatsPerBar - b;
+          if (rem >= 2 && step % 2 === 0) {
+            events.push({ midi: pick(step + 1), beat: b, dur: 1.85, vel: 0.56 * dynScale });
+            b += 2;
+          } else {
+            events.push({ midi: pick(step), beat: b, dur: Math.min(0.9, rem), vel: 0.46 * dynScale });
+            b += 1;
+          }
+          step++;
+        }
+      } else {
+        for (let b = 0; b < beatsPerBar; b++) {
+          const rem = beatsPerBar - b;
+          events.push({ midi: pick(b), beat: b, dur: Math.min(0.9, rem), vel: (b === 0 ? 0.56 : 0.48) * dynScale });
+          if (rem >= 1) {
+            events.push({ midi: pick(b + 2), beat: b + 0.5, dur: 0.45, vel: 0.39 * dynScale });
+          }
+        }
+      }
+
+      return { id, chord: chordName, key: keyName, meter: meterName, beatsPerBar, events, zMag: pt.mag };
+    }
+
+    // --- Standard MIDI File (SMF Format 0) Builder ---
+    function writeVarLen(value) {
+      let v = Math.max(0, Math.round(value));
+      const bytes = [v & 0x7f];
+      while ((v >>= 7) > 0) {
+        bytes.unshift((v & 0x7f) | 0x80);
+      }
+      return bytes;
+    }
+
+    function strToBytes(str) {
+      return Array.from(str, ch => ch.charCodeAt(0) & 0xff);
+    }
+
+    function uint32Bytes(n) {
+      return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+    }
+
+    function uint16Bytes(n) {
+      return [(n >>> 8) & 0xff, n & 0xff];
+    }
+
+    function buildMidiFile() {
+      const TPQ = 240;
+      const bpm = Number(document.getElementById("bpmRange").value) || 100;
+      const voice = document.getElementById("voiceSel").value;
+      const programMap = { harpsichord: 6, cello: 42, strings: 48, pizzicato: 46 };
+      const program = programMap[voice] ?? 6;
+
+      const rawEvents = [];
+      let barStartTick = 0;
+
+      for (let idx = 0; idx < totalMeasures; idx++) {
+        const data = getMeasureNotes(idx, rolls[idx]);
+        for (const ev of data.events) {
+          let note = Math.round(ev.midi);
+          if (voice === "cello" && note >= 57) note -= 12;
+          note = Math.max(0, Math.min(127, note));
+
+          const startTick = barStartTick + Math.round(ev.beat * TPQ);
+          const durTicks = Math.max(1, Math.round(ev.dur * TPQ));
+          const velocity = Math.max(1, Math.min(127, Math.round((ev.vel ?? 0.5) * 127)));
+
+          rawEvents.push({ tick: startTick, type: 1, note, vel: velocity });
+          rawEvents.push({ tick: startTick + durTicks, type: 0, note, vel: 0 });
+        }
+        barStartTick += data.beatsPerBar * TPQ;
+      }
+
+      rawEvents.sort((a, b) => (a.tick - b.tick) || (a.type - b.type) || (a.note - b.note));
+
+      const track = [];
+      const titleBytes = strToBytes(`Mozart K.516f Mandelbrot (${totalMeasures} bars)`);
+      track.push(0x00, 0xff, 0x03, ...writeVarLen(titleBytes.length), ...titleBytes);
+
+      const usPerBeat = Math.round(60000000 / bpm);
+      track.push(
+        0x00, 0xff, 0x51, 0x03,
+        (usPerBeat >>> 16) & 0xff,
+        (usPerBeat >>> 8) & 0xff,
+        usPerBeat & 0xff
+      );
+
+      track.push(0x00, 0xc0, program);
+
+      let lastTick = 0;
+      for (const ev of rawEvents) {
+        const delta = Math.max(0, ev.tick - lastTick);
+        lastTick = ev.tick;
+        track.push(...writeVarLen(delta));
+        if (ev.type === 1) {
+          track.push(0x90, ev.note, ev.vel);
+        } else {
+          track.push(0x80, ev.note, 0x00);
+        }
+      }
+
+      track.push(0x00, 0xff, 0x2f, 0x00);
+
+      const header = [
+        ...strToBytes("MThd"),
+        ...uint32Bytes(6),
+        ...uint16Bytes(0),
+        ...uint16Bytes(1),
+        ...uint16Bytes(TPQ)
+      ];
+
+      const trackChunk = [
+        ...strToBytes("MTrk"),
+        ...uint32Bytes(track.length),
+        ...track
+      ];
+
+      return new Uint8Array([...header, ...trackChunk]);
+    }
+
+    function downloadMidi() {
+      const midiBytes = buildMidiFile();
+      const blob = new Blob([midiBytes], { type: "audio/midi" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mozart-k516f-mandelbrot-${totalMeasures}m-${document.getElementById("voiceSel").value}.mid`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      document.getElementById("status").textContent = `Exported ${a.download}!`;
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(midi, startTime, duration, velocity) {
+      const voice = document.getElementById("voiceSel").value;
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      const freq = midiToFreq(midi);
+
+      filter.type = "lowpass";
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (voice === "harpsichord") {
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const osc2Gain = audioCtx.createGain();
+        const pluckLen = Math.min(0.85, Math.max(0.22, duration * 1.15));
+
+        osc1.type = "sawtooth";
+        osc1.frequency.setValueAtTime(freq, startTime);
+
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(freq * 2, startTime);
+        osc2Gain.gain.setValueAtTime(0.22, startTime);
+
+        filter.frequency.setValueAtTime(Math.min(7200, freq * 8.5), startTime);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.4), startTime + pluckLen);
+        filter.Q.setValueAtTime(2.2, startTime);
+
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(velocity * 0.28, startTime + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + pluckLen);
+
+        osc1.connect(filter);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(filter);
+
+        osc1.start(startTime);
+        osc2.start(startTime);
+        osc1.stop(startTime + pluckLen + 0.04);
+        osc2.stop(startTime + pluckLen + 0.04);
+      } else if (voice === "strings") {
+        const detunes = [-8, 0, 8];
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.setValueAtTime(5.2, startTime);
+        lfoGain.gain.setValueAtTime(2.5, startTime);
+        lfo.connect(lfoGain);
+
+        filter.frequency.setValueAtTime(1100, startTime);
+        filter.frequency.linearRampToValueAtTime(1800, startTime + Math.min(0.18, duration * 0.4));
+        filter.frequency.exponentialRampToValueAtTime(750, startTime + duration + 0.12);
+        filter.Q.setValueAtTime(0.8, startTime);
+
+        const attack = Math.min(0.11, duration * 0.35);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(velocity * 0.14, startTime + attack);
+        gain.gain.setValueAtTime(velocity * 0.12, startTime + Math.max(attack, duration * 0.75));
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.15);
+
+        detunes.forEach(d => {
+          const osc = audioCtx.createOscillator();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, startTime);
+          osc.detune.setValueAtTime(d, startTime);
+          lfoGain.connect(osc.detune);
+          osc.connect(filter);
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.18);
+        });
+        lfo.start(startTime);
+        lfo.stop(startTime + duration + 0.18);
+      } else if (voice === "pizzicato") {
+        const osc = audioCtx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        filter.frequency.setValueAtTime(1400, startTime);
+        filter.frequency.exponentialRampToValueAtTime(260, startTime + 0.22);
+        filter.Q.setValueAtTime(1.2, startTime);
+
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(velocity * 0.3, startTime + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.min(0.32, Math.max(0.16, duration)));
+
+        osc.connect(filter);
+        osc.start(startTime);
+        osc.stop(startTime + 0.36);
+      } else {
+        const celloFreq = midi >= 57 ? freq * 0.5 : freq;
+        const osc = audioCtx.createOscillator();
+        const sub = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(celloFreq, startTime);
+
+        sub.type = "triangle";
+        sub.frequency.setValueAtTime(celloFreq, startTime);
+        subGain.gain.setValueAtTime(0.45, startTime);
+
+        lfo.frequency.setValueAtTime(4.8, startTime);
+        lfoGain.gain.setValueAtTime(4.0, startTime);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.detune);
+        lfoGain.connect(sub.detune);
+
+        filter.frequency.setValueAtTime(520, startTime);
+        filter.frequency.linearRampToValueAtTime(980, startTime + Math.min(0.09, duration * 0.3));
+        filter.frequency.exponentialRampToValueAtTime(420, startTime + duration + 0.1);
+        filter.Q.setValueAtTime(1.8, startTime);
+
+        const attack = Math.min(0.065, duration * 0.25);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(velocity * 0.24, startTime + attack);
+        gain.gain.setValueAtTime(velocity * 0.20, startTime + Math.max(attack, duration * 0.72));
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.12);
+
+        osc.connect(filter);
+        sub.connect(subGain);
+        subGain.connect(filter);
+
+        osc.start(startTime);
+        sub.start(startTime);
+        lfo.start(startTime);
+
+        osc.stop(startTime + duration + 0.15);
+        sub.stop(startTime + duration + 0.15);
+        lfo.stop(startTime + duration + 0.15);
+      }
+    }
+
+    function playMeasure(idx, when) {
+      ensureAudio();
+      const bpm = Number(document.getElementById("bpmRange").value);
+      const beatSec = 60 / bpm;
+      const data = getMeasureNotes(idx, rolls[idx]);
+      const base = when ?? audioCtx.currentTime + 0.02;
+
+      data.events.forEach(ev => {
+        playTone(ev.midi, base + ev.beat * beatSec, ev.dur * beatSec, ev.vel);
+      });
+    }
+
+    function highlightMeasure(idx) {
+      document.querySelectorAll(".card").forEach((el, i) => {
+        const isActive = i === idx;
+        el.classList.toggle("active", isActive);
+        if (isActive && isPlaying) {
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+      drawMandelbrotOverlay(idx);
+    }
+
+    function startPlayback() {
+      stopPlayback();
+      ensureAudio();
+      isPlaying = true;
+      currentMeasure = 0;
+      const step = () => {
+        if (!isPlaying) return;
+        const bpm = Number(document.getElementById("bpmRange").value);
+        const beatsPerBar = timeSigs[currentMeasure] ?? 4;
+        const barMs = (60 / bpm) * beatsPerBar * 1000;
+        highlightMeasure(currentMeasure);
+        playMeasure(currentMeasure);
+        currentMeasure++;
+        if (currentMeasure >= totalMeasures) {
+          if (document.getElementById("loopChk").checked) {
+            currentMeasure = 0;
+          } else {
+            timerId = setTimeout(stopPlayback, barMs);
+            return;
+          }
+        }
+        timerId = setTimeout(step, barMs);
+      };
+      step();
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      if (timerId) clearTimeout(timerId);
+      timerId = null;
+      highlightMeasure(-1);
+    }
+
+    function renderMiniStaff(events, beatsPerBar) {
+      const melody = events.filter(e => e.midi >= 50);
+      const lines = [14, 22, 30, 38, 46].map(
+        y => `<line x1="6" y1="${y}" x2="194" y2="${y}" stroke="#b8a88c" stroke-width="1"/>`
+      ).join("");
+
+      const notes = melody.map(n => {
+        const x = 14 + (n.beat / Math.max(1, beatsPerBar)) * 174;
+        const y = Math.max(8, Math.min(54, 46 - (n.midi - 60) * 2.2));
+        return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="3.8" ry="2.9" fill="#2b2118"/>`;
+      }).join("");
+
+      return `<svg class="staff" viewBox="0 0 200 62" aria-hidden="true">${lines}${notes}</svg>`;
+    }
+
+    function getPieceCode() {
+      return `${rolls.join(",")}|${keyOffsets.join(",")}|${timeSigs.join(",")}|${mandelC.re.toFixed(4)},${mandelC.im.toFixed(4)}`;
+    }
+
+    function render() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      rolls.forEach((diceSum, idx) => {
+        const data = getMeasureNotes(idx, diceSum);
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-header">
+            <span class="m-num">M${idx + 1}</span>
+            <div class="badges">
+              <span class="badge orbit-badge">|z|=${data.zMag.toFixed(2)}</span>
+              <span class="badge meter-badge">${data.meter}</span>
+              <span class="badge key-badge">${data.key}</span>
+              <span class="badge">🎲 ${diceSum} → #${data.id}</span>
+            </div>
+          </div>
+          ${renderMiniStaff(data.events, data.beatsPerBar)}
+          <div class="card-meta">
+            <span>Chord: <strong>${data.chord}</strong></span>
+            <button class="mini-play" type="button" title="Play measure">▶</button>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          rolls[idx] = rollTwoDice();
+          timeSigs[idx] = randomTimeSig();
+          const mode = document.getElementById("keyModeSel").value;
+          if (mode === "measure") {
+            keyOffsets[idx] = randomKeyOffset();
+          } else if (mode === "phrase") {
+            const start = Math.floor(idx / 8) * 8;
+            const k = randomKeyOffset();
+            for (let i = start; i < Math.min(start + 8, totalMeasures); i++) {
+              keyOffsets[i] = k;
+            }
+          }
+          render();
+          playMeasure(idx);
+        });
+        card.querySelector(".mini-play").addEventListener("click", (e) => {
+          e.stopPropagation();
+          highlightMeasure(idx);
+          playMeasure(idx);
+          setTimeout(() => { if (!isPlaying) highlightMeasure(-1); }, 1100);
+        });
+        grid.appendChild(card);
+      });
+      document.getElementById("codeInput").value = getPieceCode();
+    }
+
+    let isDragging = false;
+    function pickCFromPointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const re = C_RE_MIN + nx * (C_RE_MAX - C_RE_MIN);
+      const im = C_IM_MIN + ny * (C_IM_MAX - C_IM_MIN);
+      setMandelC(re, im, true);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      canvas.setPointerCapture(e.pointerId);
+      pickCFromPointer(e);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      pickCFromPointer(e);
+    });
+    canvas.addEventListener("pointerup", () => { isDragging = false; });
+    canvas.addEventListener("pointercancel", () => { isDragging = false; });
+
+    document.querySelectorAll(".presets button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setMandelC(parseFloat(btn.dataset.re), parseFloat(btn.dataset.im), true);
+        document.getElementById("status").textContent = `Loaded preset: ${btn.textContent}`;
+      });
+    });
+
+    document.getElementById("measureRange").addEventListener("input", (e) => {
+      setTotalMeasures(e.target.value);
+    });
+
+    document.getElementById("mandelModeSel").addEventListener("change", () => {
+      if (document.getElementById("mandelModeSel").value === "pure") {
+        applyMandelbrotToSequence();
+      }
+      render();
+      document.getElementById("status").textContent = "Mandelbrot mode updated!";
+    });
+
+    document.getElementById("rollBtn").addEventListener("click", () => {
+      if (isPlaying) stopPlayback();
+      if (document.getElementById("mandelModeSel").value === "pure") {
+        document.getElementById("mandelModeSel").value = "hybrid";
+      }
+      totalMeasures = randomMeasureCount();
+      const newBpm = randomBpm();
+      setBpm(newBpm);
+      updateMeasureLabels();
+      computeMandelbrotOrbit(mandelC.re, mandelC.im);
+      rolls = Array.from({ length: totalMeasures }, () => rollTwoDice());
+      generateKeys();
+      generateMeters();
+      drawMandelbrotOverlay(-1);
+      render();
+      document.getElementById("status").textContent = `Rolled a new ${totalMeasures}-bar piece at ${newBpm} BPM!`;
+    });
+
+    document.getElementById("rerollKeysBtn").addEventListener("click", () => {
+      generateKeys();
+      render();
+      document.getElementById("status").textContent = "Re-rolled keys!";
+    });
+
+    document.getElementById("rerollMetersBtn").addEventListener("click", () => {
+      generateMeters();
+      render();
+      document.getElementById("status").textContent = "Re-rolled 1/8–19/8 meters!";
+    });
+
+    document.getElementById("keyModeSel").addEventListener("change", () => {
+      if (document.getElementById("mandelModeSel").value === "pure") {
+        applyMandelbrotToSequence();
+      } else {
+        generateKeys();
+      }
+      render();
+      document.getElementById("status").textContent = "Key mode updated!";
+    });
+
+    document.getElementById("playBtn").addEventListener("click", startPlayback);
+    document.getElementById("stopBtn").addEventListener("click", stopPlayback);
+    document.getElementById("exportMidiBtn").addEventListener("click", downloadMidi);
+
+    document.getElementById("bpmRange").addEventListener("input", (e) => {
+      setBpm(e.target.value);
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(getPieceCode());
+      document.getElementById("status").textContent = "Copied!";
+    });
+
+    document.getElementById("loadBtn").addEventListener("click", () => {
+      const raw = document.getElementById("codeInput").value.trim();
+      const [rollsPart, keysPart, metersPart, cPart] = raw.split("|");
+      const parsedRolls = (rollsPart || "")
+        .split(",")
+        .map(s => parseInt(s.trim(), 10));
+
+      if (
+        parsedRolls.length < MIN_MEASURES ||
+        parsedRolls.length > MAX_MEASURES ||
+        !parsedRolls.every(n => n >= 2 && n <= 12)
+      ) {
+        document.getElementById("status").textContent =
+          `Enter between ${MIN_MEASURES} and ${MAX_MEASURES} dice sums (2–12).`;
+        return;
+      }
+
+      const loadedCount = parsedRolls.length;
+
+      let parsedKeys;
+      if (keysPart) {
+        parsedKeys = keysPart.split(",").map(s => parseInt(s.trim(), 10));
+        if (parsedKeys.length !== loadedCount || !parsedKeys.every(k => k >= 0 && k <= 11)) {
+          document.getElementById("status").textContent = `Key section must have ${loadedCount} numbers (0-11).`;
+          return;
+        }
+      } else {
+        parsedKeys = Array(loadedCount).fill(0);
+      }
+
+      let parsedMeters;
+      if (metersPart) {
+        parsedMeters = metersPart.split(",").map(s => parseInt(s.trim(), 10));
+        if (
+          parsedMeters.length !== loadedCount ||
+          !parsedMeters.every(m => m >= MIN_EIGHTHS && m <= MAX_EIGHTHS)
+        ) {
+          document.getElementById("status").textContent = `Meter section must have ${loadedCount} numbers (1-19).`;
+          return;
+        }
+      } else {
+        parsedMeters = Array.from({ length: loadedCount }, () => randomTimeSig());
+      }
+
+      totalMeasures = loadedCount;
+      rolls = parsedRolls;
+      keyOffsets = parsedKeys;
+      timeSigs = parsedMeters;
+      updateMeasureLabels();
+
+      if (cPart) {
+        const [reStr, imStr] = cPart.split(",");
+        const re = parseFloat(reStr);
+        const im = parseFloat(imStr);
+        if (Number.isFinite(re) && Number.isFinite(im)) {
+          mandelC = { re, im };
+        }
+      }
+
+      computeMandelbrotOrbit(mandelC.re, mandelC.im);
+      drawMandelbrotOverlay(-1);
+      render();
+      document.getElementById("status").textContent = `Loaded ${totalMeasures}-measure piece!`;
+    });
+
+    initRolls();
+    render();
+  </script>
+</body>
+</html>
