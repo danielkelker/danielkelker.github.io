@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prisoner's Dilemma Lab & Strategy Engine</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+        }
+
+        .serif-title {
+            font-family: 'Noto Serif', serif;
+        }
+
+        /* Glassmorphism effects */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.8);
+        }
+
+        .btn-action {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-action:hover:not(:disabled) {
+            transform: translateY(-1px);
+        }
+        .btn-action:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        @keyframes notePulse {
+            0%, 100% { transform: scale(1); opacity: 0.85; }
+            50% { transform: scale(1.18); opacity: 1; }
+        }
+        .playing-note {
+            animation: notePulse 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-8">
+
+<div class="max-w-7xl mx-auto w-full space-y-6">
+    
+    <!-- Header -->
+    <header class="glass-panel rounded-2xl p-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="serif-title text-3xl font-bold text-amber-100 flex items-center gap-3">
+                <span class="inline-block w-4 h-4 rounded-full bg-amber-500 shadow-lg shadow-amber-500/50 animate-pulse"></span>
+                Prisoner's Dilemma Engine
+            </h1>
+            <p class="text-xs text-slate-400 mt-1">Interactive Game Theory Laboratory & Multi-Strategy Tournament Simulator</p>
+        </div>
+        
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            <!-- Audio Controls -->
+            <div class="flex items-center gap-2 bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+                <button id="btn_sound_toggle" onclick="toggleAudio()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition flex items-center gap-1.5" title="Toggle Melodies">
+                    <span id="sound_icon">🔊</span>
+                    <span id="sound_label">Melodies: On</span>
+                </button>
+                <select id="select_synth" onchange="previewSynth()" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer focus:ring-1 focus:ring-amber-500" title="Instrument Timbre">
+                    <option value="synth">🎹 Warm Synth</option>
+                    <option value="chiptune">👾 8-Bit Retro</option>
+                    <option value="musicbox">✨ Music Box</option>
+                </select>
+            </div>
+
+            <!-- Navigation / Mode Tabs -->
+            <div class="flex items-center gap-2 bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+                <button id="tab_match" onclick="switchMode('match')" class="px-4 py-2 rounded-lg text-xs font-semibold transition bg-amber-500 text-slate-950 shadow-md">
+                    🎮 Interactive Match
+                </button>
+                <button id="tab_tournament" onclick="switchMode('tournament')" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+                    🏆 Tournament Matrix
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area: MATCH MODE -->
+    <div id="mode_match" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left Column: Controls & Gameplay -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- Game Status & Action Panel -->
+            <div class="glass-panel p-5 sm:p-6 rounded-2xl w-full flex flex-col gap-5">
+                
+                <!-- Status Banner -->
+                <div class="w-full flex justify-between items-center bg-slate-900/80 px-4 py-3 rounded-xl border border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Round:</span>
+                        <div class="flex items-center gap-2 font-medium">
+                            <span id="round_counter" class="text-lg font-bold text-amber-400">1</span>
+                            <span id="max_rounds_text" class="text-xs text-slate-400">/ 20</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="melody_badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-medium text-amber-300">
+                            🎵 Ready
+                        </span>
+                        <div id="status_pill" class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium text-amber-300 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span id="status_text">Your Move</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scoreboard Cards -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="glass-card p-4 rounded-xl border border-blue-500/20 bg-gradient-to-br from-blue-900/20 to-slate-900/60">
+                        <div class="text-xs uppercase font-semibold text-blue-400 tracking-wider">Player Score</div>
+                        <div id="player_score" class="text-3xl font-bold text-slate-100 mt-1">0</div>
+                        <div id="player_last_move" class="text-xs text-slate-400 mt-2">Last Move: <span class="font-medium text-slate-300">-</span></div>
+                    </div>
+
+                    <div class="glass-card p-4 rounded-xl border border-purple-500/20 bg-gradient-to-br from-purple-900/20 to-slate-900/60">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs uppercase font-semibold text-purple-400 tracking-wider">AI Score</span>
+                            <span id="ai_strategy_badge" class="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-medium">Tit for Tat</span>
+                        </div>
+                        <div id="ai_score" class="text-3xl font-bold text-slate-100 mt-1">0</div>
+                        <div id="ai_last_move" class="text-xs text-slate-400 mt-2">Last Move: <span class="font-medium text-slate-300">-</span></div>
+                    </div>
+                </div>
+
+                <!-- Decision Action Buttons -->
+                <div class="grid grid-cols-2 gap-4 my-2">
+                    <button id="btn_cooperate" onclick="playTurn('C')" class="btn-action bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white p-4 rounded-xl font-bold text-base shadow-lg shadow-emerald-900/30 flex flex-col items-center justify-center gap-1 border border-emerald-400/30">
+                        <span class="flex items-center gap-2"><span class="text-xl">🤝</span> Cooperate</span>
+                        <span class="text-[11px] font-normal text-emerald-100/80">Seek mutual benefit</span>
+                    </button>
+                    
+                    <button id="btn_defect" onclick="playTurn('D')" class="btn-action bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white p-4 rounded-xl font-bold text-base shadow-lg shadow-rose-900/30 flex flex-col items-center justify-center gap-1 border border-rose-400/30">
+                        <span class="flex items-center gap-2"><span class="text-xl">🗡️</span> Defect</span>
+                        <span class="text-[11px] font-normal text-rose-100/80">Betray or exploit</span>
+                    </button>
+                </div>
+
+                <!-- Control Bar Options -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-800">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase font-medium mb-1">Opponent AI</label>
+                        <select id="select_ai" onchange="resetMatch()" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg p-2 focus:ring-2 focus:ring-amber-500 outline-none cursor-pointer">
+                            <option value="TFT">Tit for Tat</option>
+                            <option value="ALLD">Always Defect</option>
+                            <option value="ALLC">Always Cooperate</option>
+                            <option value="GRIM">Grim Trigger</option>
+                            <option value="PAV">Pavlov (WSLS)</option>
+                            <option value="TFTT">Tit for Two Tats</option>
+                            <option value="RAND">Random</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase font-medium mb-1">Total Rounds</label>
+                        <select id="select_rounds" onchange="resetMatch()" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg p-2 focus:ring-2 focus:ring-amber-500 outline-none cursor-pointer">
+                            <option value="10">10 Rounds</option>
+                            <option value="20" selected>20 Rounds</option>
+                            <option value="50">50 Rounds</option>
+                            <option value="100">100 Rounds</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase font-medium mb-1">Auto-Play Speed</label>
+                        <button id="btn_autoplay" onclick="toggleAutoPlay()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium py-2 px-2.5 rounded-lg transition flex items-center justify-center gap-1 h-[34px]">
+                            ⚡ Auto: Off
+                        </button>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase font-medium mb-1">Match Options</label>
+                        <button onclick="resetMatch()" class="w-full bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-medium py-2 px-2.5 rounded-lg transition flex items-center justify-center gap-1.5 h-[34px]">
+                            🔄 Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alert / Message Banner -->
+                <div id="message_area" class="w-full min-h-[38px] text-xs sm:text-sm px-4 py-2.5 rounded-lg bg-slate-900/60 border border-slate-800 text-amber-300 font-medium flex items-center justify-center text-center">
+                    Match initialized. Choose Cooperate or Defect to make your move.
+                </div>
+
+            </div>
+
+            <!-- Turn History & Log Table -->
+            <div class="glass-panel p-5 rounded-2xl w-full">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span>📜 Turn History</span>
+                    </h3>
+                    <button onclick="undoMove()" id="btn_undo" class="text-xs text-slate-400 hover:text-amber-300 transition flex items-center gap-1 disabled:opacity-40" disabled>
+                        <span>↩ Undo Last Turn</span>
+                    </button>
+                </div>
+                
+                <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/40">
+                    <table class="w-full text-xs text-left text-slate-300">
+                        <thead class="text-[11px] text-slate-400 uppercase bg-slate-800/80 sticky top-0 border-b border-slate-700">
+                            <tr>
+                                <th class="px-3 py-2">#</th>
+                                <th class="px-3 py-2">Player</th>
+                                <th class="px-3 py-2">Opponent</th>
+                                <th class="px-3 py-2">Payoff (P / AI)</th>
+                                <th class="px-3 py-2">Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history_tbody" class="divide-y divide-slate-800/60">
+                            <tr id="empty_history_row">
+                                <td colspan="5" class="px-3 py-4 text-center text-slate-500 italic">No turns played yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: Payoff Matrix & Analysis -->
+        <div class="lg:col-span-5 glass-panel p-6 rounded-2xl flex flex-col gap-6 max-h-[850px] overflow-y-auto">
+            <div>
+                <h2 class="serif-title text-2xl font-bold text-amber-100 border-b border-slate-700/60 pb-3">Matrix & Game Theory Rules</h2>
+                <p class="text-xs text-slate-400 mt-2">Active payoff structure, Nash equilibrium analysis, and strategy insights.</p>
+            </div>
+
+            <!-- Dynamic Payoff Matrix Editor -->
+            <div class="space-y-3">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        Payoff Matrix Configuration
+                    </h3>
+                    <button onclick="togglePayoffEdit()" class="text-xs text-amber-400 hover:underline">Edit Matrix</button>
+                </div>
+
+                <!-- Matrix Table Display -->
+                <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800 text-xs overflow-x-auto">
+                    <table class="w-full text-center border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800">
+                                <th class="p-2 text-slate-500 font-normal">Player \ AI</th>
+                                <th class="p-2 text-emerald-400 font-semibold">Cooperate (C)</th>
+                                <th class="p-2 text-rose-400 font-semibold">Defect (D)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                            <tr>
+                                <td class="p-2 text-emerald-400 font-semibold text-left">Cooperate (C)</td>
+                                <td class="p-2 bg-slate-800/30 rounded">
+                                    <span class="text-emerald-300 font-bold" id="m_R_p">3</span>, <span class="text-purple-300 font-bold" id="m_R_ai">3</span>
+                                    <div class="text-[9px] text-slate-500">Reward (R)</div>
+                                </td>
+                                <td class="p-2 bg-slate-800/30 rounded">
+                                    <span class="text-emerald-300 font-bold" id="m_S_p">0</span>, <span class="text-purple-300 font-bold" id="m_T_ai">5</span>
+                                    <div class="text-[9px] text-slate-500">Sucker's / Temptation</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 text-rose-400 font-semibold text-left">Defect (D)</td>
+                                <td class="p-2 bg-slate-800/30 rounded">
+                                    <span class="text-emerald-300 font-bold" id="m_T_p">5</span>, <span class="text-purple-300 font-bold" id="m_S_ai">0</span>
+                                    <div class="text-[9px] text-slate-500">Temptation / Sucker's</div>
+                                </td>
+                                <td class="p-2 bg-slate-800/30 rounded">
+                                    <span class="text-emerald-300 font-bold" id="m_P_p">1</span>, <span class="text-purple-300 font-bold" id="m_P_ai">1</span>
+                                    <div class="text-[9px] text-slate-500">Punishment (P)</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Matrix Inputs Modal/Panel -->
+                <div id="payoff_inputs" class="hidden bg-slate-900/90 rounded-xl p-3 border border-amber-500/30 grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block text-[10px] text-slate-400">Reward (R - Mutual C):</label>
+                        <input id="input_R" type="number" value="3" class="w-full bg-slate-800 border border-slate-700 text-amber-300 p-1.5 rounded">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400">Temptation (T - Exploit):</label>
+                        <input id="input_T" type="number" value="5" class="w-full bg-slate-800 border border-slate-700 text-amber-300 p-1.5 rounded">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400">Punishment (P - Mutual D):</label>
+                        <input id="input_P" type="number" value="1" class="w-full bg-slate-800 border border-slate-700 text-amber-300 p-1.5 rounded">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400">Sucker's (S - Exploited):</label>
+                        <input id="input_S" type="number" value="0" class="w-full bg-slate-800 border border-slate-700 text-amber-300 p-1.5 rounded">
+                    </div>
+                    <button onclick="applyPayoffMatrix()" class="col-span-2 bg-amber-500 text-slate-950 font-bold py-1 rounded hover:bg-amber-400">Apply New Payoffs</button>
+                </div>
+            </div>
+
+            <!-- Interactive Melody Jukebox / Soundboard -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    Melody Soundboard (Audition Themes)
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                    <button onclick="playMelody('mutual_reward')" class="p-2 rounded-lg bg-slate-900/70 hover:bg-emerald-950/60 border border-slate-800 hover:border-emerald-500/40 text-emerald-300 transition text-left">
+                        <div class="font-semibold">🎵 Harmony</div>
+                        <div class="text-[10px] text-slate-400">Mutual Coop (R)</div>
+                    </button>
+                    <button onclick="playMelody('temptation')" class="p-2 rounded-lg bg-slate-900/70 hover:bg-amber-950/60 border border-slate-800 hover:border-amber-500/40 text-amber-300 transition text-left">
+                        <div class="font-semibold">🎵 Sneaky</div>
+                        <div class="text-[10px] text-slate-400">Exploit AI (T)</div>
+                    </button>
+                    <button onclick="playMelody('exploited')" class="p-2 rounded-lg bg-slate-900/70 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/40 text-rose-300 transition text-left">
+                        <div class="font-semibold">🎵 Betrayal</div>
+                        <div class="text-[10px] text-slate-400">Exploited (S)</div>
+                    </button>
+                    <button onclick="playMelody('punishment')" class="p-2 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-slate-800 hover:border-slate-600 text-slate-300 transition text-left">
+                        <div class="font-semibold">🎵 Standoff</div>
+                        <div class="text-[10px] text-slate-400">Mutual Defect (P)</div>
+                    </button>
+                    <button onclick="playMelody('victory')" class="p-2 rounded-lg bg-slate-900/70 hover:bg-amber-950/60 border border-slate-800 hover:border-amber-400/50 text-amber-200 transition text-left">
+                        <div class="font-semibold">🎵 Fanfare</div>
+                        <div class="text-[10px] text-slate-400">Match Victory</div>
+                    </button>
+                    <button onclick="playMelody('defeat')" class="p-2 rounded-lg bg-slate-900/70 hover:bg-purple-950/60 border border-slate-800 hover:border-purple-400/50 text-purple-300 transition text-left">
+                        <div class="font-semibold">🎵 Finale</div>
+                        <div class="text-[10px] text-slate-400">Match Defeat</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Opponent Profile & Rationale -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                    Opponent Behavior Profile
+                </h3>
+                <div class="bg-slate-900/50 rounded-xl p-3.5 border border-slate-800 text-xs text-slate-300 leading-relaxed space-y-2">
+                    <div id="ai_profile_title" class="font-bold text-amber-300 text-sm">Tit for Tat</div>
+                    <p id="ai_profile_desc">Starts by cooperating, then simply repeats whatever decision you made in the previous round. Simple, forgiving, and highly effective.</p>
+                </div>
+            </div>
+
+            <!-- Nash Equilibrium Analysis -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                    Theoretical Verification Checklist
+                </h3>
+                <div class="grid grid-cols-1 gap-2.5 text-xs">
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-slate-900/40 border border-slate-800">
+                        <span class="text-slate-300 font-medium">Matrix Dilemma Condition (T > R > P > S)</span>
+                        <span id="check_dilemma" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold text-[10px] uppercase border border-emerald-500/30">PASS</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-slate-900/40 border border-slate-800">
+                        <span class="text-slate-300 font-medium">Mutual Cooperation Optimization (2R > T + S)</span>
+                        <span id="check_opt" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold text-[10px] uppercase border border-emerald-500/30">PASS</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-slate-900/40 border border-slate-800">
+                        <span class="text-slate-300 font-medium">Strict Nash Equilibrium</span>
+                        <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-semibold text-[10px] uppercase border border-rose-500/30">(Defect, Defect)</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 rounded-lg bg-slate-900/40 border border-slate-800">
+                        <span class="text-slate-300 font-medium">Pareto Optimal Solution</span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold text-[10px] uppercase border border-emerald-500/30">(Cooperate, Cooperate)</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Main Content Area: TOURNAMENT MODE (Hidden by default) -->
+    <div id="mode_tournament" class="hidden grid-cols-1 gap-6">
+        <div class="glass-panel p-6 rounded-2xl flex flex-col gap-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-700/60 pb-4">
+                <div>
+                    <h2 class="serif-title text-2xl font-bold text-amber-100">Round-Robin Tournament Matrix</h2>
+                    <p class="text-xs text-slate-400 mt-1">Simulate all algorithms playing head-to-head over multiple rounds to reveal evolutionary dominance.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="runTournament()" class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-xs transition shadow-lg shadow-amber-500/20 flex items-center gap-2">
+                        <span>🚀 Run Full Tournament</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Leaderboard / Ranking -->
+                <div class="lg:col-span-5 space-y-4">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                        <span>🏆 Leaderboard</span>
+                        <span class="text-xs font-normal text-slate-400">Total Avg Score</span>
+                    </h3>
+                    <div id="tournament_leaderboard" class="space-y-2">
+                        <div class="text-xs text-slate-500 italic p-4 text-center bg-slate-900/40 rounded-xl border border-slate-800">
+                            Click "Run Full Tournament" to execute simulation.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cross-Table Results -->
+                <div class="lg:col-span-7 space-y-4">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                        📊 Head-to-Head Payoff Matrix
+                    </h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+                        <table id="tournament_matrix_table" class="w-full text-center text-xs">
+                            <thead class="text-[10px] text-slate-400 uppercase border-b border-slate-800">
+                                <tr>
+                                    <th class="p-2 text-left">Strat</th>
+                                    <th class="p-2">TFT</th>
+                                    <th class="p-2">ALLD</th>
+                                    <th class="p-2">ALLC</th>
+                                    <th class="p-2">GRIM</th>
+                                    <th class="p-2">PAV</th>
+                                    <th class="p-2">TFTT</th>
+                                    <th class="p-2">RAND</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                                <tr>
+                                    <td colspan="8" class="p-4 text-slate-500 italic">Matrix will populate after simulation run.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-slate-500 pt-4 border-t border-slate-800">
+        Prisoner's Dilemma Lab • Interactive Game Theory Simulator & Single-File Suite
+    </footer>
+
+</div>
+
+<script>
+    // ==========================================
+    // POLYPHONIC WEB AUDIO MELODY SEQUENCER
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+    let activeOscillators = [];
+
+    // Musical Note Frequencies (Hz)
+    const NOTES = {
+        C3: 130.81, Fs3: 185.00, Gs3: 207.65, B3: 246.94,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, As4: 466.16, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.00, B5: 987.77,
+        C6: 1046.50, E6: 1318.51
+    };
+
+    // Seven Distinct Multi-Note Melodies
+    const MELODIES = {
+        // 1. Mutual Cooperation (C + C): Bright, harmonious major-7th arpeggio
+        mutual_reward: {
+            label: "Harmony Arpeggio",
+            tempo: 0.085,
+            notes: [
+                { freq: NOTES.C5, dur: 0.14 },
+                { freq: NOTES.E5, dur: 0.14 },
+                { freq: NOTES.G5, dur: 0.14 },
+                { freq: NOTES.B5, dur: 0.28 }
+            ]
+        },
+        // 2. Temptation / Player Exploits AI (D + C): Sneaky, mischievous ascending riff
+        temptation: {
+            label: "Temptation Motif",
+            tempo: 0.08,
+            notes: [
+                { freq: NOTES.E4, dur: 0.10 },
+                { freq: NOTES.G4, dur: 0.10 },
+                { freq: NOTES.As4, dur: 0.10 },
+                { freq: NOTES.B4, dur: 0.22 },
+                { freq: NOTES.E5, dur: 0.18 }
+            ]
+        },
+        // 3. Exploited / Sucker's Payoff (C + D): Descending minor lament
+        exploited: {
+            label: "Betrayal Lament",
+            tempo: 0.10,
+            notes: [
+                { freq: NOTES.F4, dur: 0.15 },
+                { freq: NOTES.D4, dur: 0.15 },
+                { freq: NOTES.B3, dur: 0.15 },
+                { freq: NOTES.Gs3, dur: 0.30 }
+            ]
+        },
+        // 4. Mutual Punishment (D + D): Low, tense tritone pulse
+        punishment: {
+            label: "Standoff Pulse",
+            tempo: 0.09,
+            notes: [
+                { freq: NOTES.C3, dur: 0.12 },
+                { freq: NOTES.Fs3, dur: 0.14 },
+                { freq: NOTES.C3, dur: 0.22 }
+            ]
+        },
+        // 5. Match Victory Fanfare: Triumphant brass-like melody
+        victory: {
+            label: "Victory Fanfare",
+            tempo: 0.11,
+            notes: [
+                { freq: NOTES.C5, dur: 0.12 },
+                { freq: NOTES.E5, dur: 0.12 },
+                { freq: NOTES.G5, dur: 0.12 },
+                { freq: NOTES.C6, dur: 0.24 },
+                { freq: NOTES.G5, dur: 0.12 },
+                { freq: NOTES.C6, dur: 0.42 }
+            ]
+        },
+        // 6. Match Defeat / Draw Cadence: Somber descending resolution
+        defeat: {
+            label: "Somber Finale",
+            tempo: 0.14,
+            notes: [
+                { freq: NOTES.G4, dur: 0.18 },
+                { freq: NOTES.F4, dur: 0.18 },
+                { freq: NOTES.E4, dur: 0.18 },
+                { freq: NOTES.D4, dur: 0.22 },
+                { freq: NOTES.C4, dur: 0.45 }
+            ]
+        },
+        // 7. Tournament Simulation Cascade: Sparkling algorithmic run
+        tournament: {
+            label: "Tournament Cascade",
+            tempo: 0.065,
+            notes: [
+                { freq: NOTES.C5, dur: 0.10 },
+                { freq: NOTES.D5, dur: 0.10 },
+                { freq: NOTES.E5, dur: 0.10 },
+                { freq: NOTES.G5, dur: 0.10 },
+                { freq: NOTES.A5, dur: 0.10 },
+                { freq: NOTES.C6, dur: 0.14 },
+                { freq: NOTES.E6, dur: 0.30 }
+            ]
+        }
+    };
+
+    function toggleAudio() {
+        soundEnabled = !soundEnabled;
+        const icon = document.getElementById("sound_icon");
+        const label = document.getElementById("sound_label");
+        const btn = document.getElementById("btn_sound_toggle");
+
+        if (soundEnabled) {
+            icon.innerText = "🔊";
+            label.innerText = "Melodies: On";
+            btn.classList.remove("text-slate-500");
+            btn.classList.add("text-amber-300");
+            playMelody("mutual_reward");
+        } else {
+            icon.innerText = "🔇";
+            label.innerText = "Melodies: Off";
+            btn.classList.remove("text-amber-300");
+            btn.classList.add("text-slate-500");
+            stopAllNotes();
+        }
+    }
+
+    function previewSynth() {
+        if (soundEnabled) {
+            playMelody("mutual_reward");
+        }
+    }
+
+    function stopAllNotes() {
+        activeOscillators.forEach(osc => {
+            try { osc.stop(); } catch (e) {}
+        });
+        activeOscillators = [];
+    }
+
+    function playMelody(melodyKey, speedMultiplier = 1) {
+        if (!soundEnabled) return;
+        const melody = MELODIES[melodyKey];
+        if (!melody) return;
+
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            // Stop overlapping melodies during rapid auto-play
+            stopAllNotes();
+
+            const synthMode = document.getElementById("select_synth").value;
+            const now = audioCtx.currentTime;
+            const step = melody.tempo * speedMultiplier;
+
+            // Update visual indicator badge
+            const badge = document.getElementById("melody_badge");
+            if (badge) {
+                badge.innerText = `🎵 ${melody.label}`;
+                badge.classList.remove("playing-note");
+                void badge.offsetWidth; // trigger reflow
+                badge.classList.add("playing-note");
+            }
+
+            melody.notes.forEach((note, idx) => {
+                const startTime = now + idx * step;
+                const duration = note.dur * speedMultiplier;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                // Configure timbre based on selected instrument
+                if (synthMode === 'chiptune') {
+                    osc.type = 'square';
+                    gain.gain.setValueAtTime(0.06, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                } else if (synthMode === 'musicbox') {
+                    osc.type = 'sine';
+                    // Add subtle bell overtone
+                    const overtone = audioCtx.createOscillator();
+                    const overtoneGain = audioCtx.createGain();
+                    overtone.type = 'sine';
+                    overtone.frequency.setValueAtTime(note.freq * 2, startTime);
+                    overtoneGain.gain.setValueAtTime(0.03, startTime);
+                    overtoneGain.gain.exponentialRampToValueAtTime(0.0005, startTime + duration * 0.6);
+                    overtone.connect(overtoneGain);
+                    overtoneGain.connect(audioCtx.destination);
+                    overtone.start(startTime);
+                    overtone.stop(startTime + duration);
+                    activeOscillators.push(overtone);
+
+                    gain.gain.setValueAtTime(0.14, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration * 1.4);
+                } else {
+                    // Warm Synth (Triangle + Soft Attack)
+                    osc.type = 'triangle';
+                    gain.gain.setValueAtTime(0.001, startTime);
+                    gain.gain.linearRampToValueAtTime(0.14, startTime + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+                }
+
+                osc.frequency.setValueAtTime(note.freq, startTime);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(startTime);
+                osc.stop(startTime + duration + 0.05);
+                activeOscillators.push(osc);
+            });
+        } catch (e) {
+            // Ignore audio context autoplay restrictions until user interacts
+        }
+    }
+
+    // ==========================================
+    // GAME THEORY & PAYOFF MATRIX LOGIC
+    // ==========================================
+    let PAYOFFS = {
+        R: 3, // Reward for mutual cooperation
+        T: 5, // Temptation to defect
+        P: 1, // Punishment for mutual defection
+        S: 0  // Sucker's payoff
+    };
+
+    const STRATEGIES = {
+        TFT: {
+            name: "Tit for Tat",
+            desc: "Starts by cooperating. Then copies whatever opponent did in previous round.",
+            getMove: (history, myHistory) => history.length === 0 ? 'C' : history[history.length - 1]
+        },
+        ALLD: {
+            name: "Always Defect",
+            desc: "Always defects unconditionally every turn.",
+            getMove: () => 'D'
+        },
+        ALLC: {
+            name: "Always Cooperate",
+            desc: "Always cooperates unconditionally every turn.",
+            getMove: () => 'C'
+        },
+        GRIM: {
+            name: "Grim Trigger",
+            desc: "Cooperates until the opponent defects even once, then defects forever.",
+            getMove: (history) => history.includes('D') ? 'D' : 'C'
+        },
+        PAV: {
+            name: "Pavlov (Win-Stay Lose-Shift)",
+            desc: "Cooperates if both agreed or both defected previously. Shifts move if exploited.",
+            getMove: (history, myHistory) => {
+                if (history.length === 0) return 'C';
+                const myLast = myHistory[myHistory.length - 1];
+                const oppLast = history[history.length - 1];
+                if ((myLast === 'C' && oppLast === 'C') || (myLast === 'D' && oppLast === 'C')) {
+                    return myLast; // Win-Stay
+                } else {
+                    return myLast === 'C' ? 'D' : 'C'; // Lose-Shift
+                }
+            }
+        },
+        TFTT: {
+            name: "Tit for Two Tats",
+            desc: "Forgiving Tit for Tat: Defects only after opponent defects twice in a row.",
+            getMove: (history) => {
+                const len = history.length;
+                if (len < 2) return 'C';
+                if (history[len - 1] === 'D' && history[len - 2] === 'D') return 'D';
+                return 'C';
+            }
+        },
+        RAND: {
+            name: "Random",
+            desc: "Makes completely random decisions (50% Cooperate / 50% Defect).",
+            getMove: () => Math.random() < 0.5 ? 'C' : 'D'
+        }
+    };
+
+    // Match State
+    let currentRound = 1;
+    let maxRounds = 20;
+    let playerScore = 0;
+    let aiScore = 0;
+    let playerHistory = [];
+    let aiHistory = [];
+    let isAutoPlaying = false;
+    let autoPlayInterval = null;
+
+    // Initialize Page
+    window.onload = function() {
+        validateMatrix();
+        resetMatch();
+    };
+
+    // Switch between Interactive Match and Tournament
+    function switchMode(mode) {
+        const matchDiv = document.getElementById("mode_match");
+        const tourneyDiv = document.getElementById("mode_tournament");
+        const tabMatch = document.getElementById("tab_match");
+        const tabTourney = document.getElementById("tab_tournament");
+
+        if (mode === 'match') {
+            matchDiv.classList.remove("hidden");
+            tourneyDiv.classList.add("hidden");
+            tourneyDiv.classList.remove("grid");
+            tabMatch.className = "px-4 py-2 rounded-lg text-xs font-semibold transition bg-amber-500 text-slate-950 shadow-md";
+            tabTourney.className = "px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition";
+        } else {
+            matchDiv.classList.add("hidden");
+            tourneyDiv.classList.remove("hidden");
+            tourneyDiv.classList.add("grid");
+            tabTourney.className = "px-4 py-2 rounded-lg text-xs font-semibold transition bg-amber-500 text-slate-950 shadow-md";
+            tabMatch.className = "px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition";
+        }
+    }
+
+    // Toggle Matrix Editor
+    function togglePayoffEdit() {
+        const inputs = document.getElementById("payoff_inputs");
+        inputs.classList.toggle("hidden");
+    }
+
+    // Apply New Payoffs from Inputs
+    function applyPayoffMatrix() {
+        const r = parseFloat(document.getElementById("input_R").value);
+        const t = parseFloat(document.getElementById("input_T").value);
+        const p = parseFloat(document.getElementById("input_P").value);
+        const s = parseFloat(document.getElementById("input_S").value);
+
+        PAYOFFS = { R: r, T: t, P: p, S: s };
+
+        document.getElementById("m_R_p").innerText = r;
+        document.getElementById("m_R_ai").innerText = r;
+        document.getElementById("m_T_ai").innerText = t;
+        document.getElementById("m_S_p").innerText = s;
+        document.getElementById("m_T_p").innerText = t;
+        document.getElementById("m_S_ai").innerText = s;
+        document.getElementById("m_P_p").innerText = p;
+        document.getElementById("m_P_ai").innerText = p;
+
+        validateMatrix();
+        togglePayoffEdit();
+        resetMatch();
+    }
+
+    function validateMatrix() {
+        const { R, T, P, S } = PAYOFFS;
+        const checkDilemma = document.getElementById("check_dilemma");
+        const checkOpt = document.getElementById("check_opt");
+
+        if (T > R && R > P && P > S) {
+            checkDilemma.innerText = "PASS";
+            checkDilemma.className = "px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold text-[10px] uppercase border border-emerald-500/30";
+        } else {
+            checkDilemma.innerText = "FAIL";
+            checkDilemma.className = "px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 font-semibold text-[10px] uppercase border border-rose-500/30";
+        }
+
+        if (2 * R > T + S) {
+            checkOpt.innerText = "PASS";
+            checkOpt.className = "px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold text-[10px] uppercase border border-emerald-500/30";
+        } else {
+            checkOpt.innerText = "WARNING";
+            checkOpt.className = "px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold text-[10px] uppercase border border-amber-500/30";
+        }
+    }
+
+    // Reset Interactive Match
+    function resetMatch() {
+        if (autoPlayInterval) {
+            clearInterval(autoPlayInterval);
+            autoPlayInterval = null;
+            isAutoPlaying = false;
+            document.getElementById("btn_autoplay").innerText = "⚡ Auto: Off";
+        }
+
+        currentRound = 1;
+        playerScore = 0;
+        aiScore = 0;
+        playerHistory = [];
+        aiHistory = [];
+
+        maxRounds = parseInt(document.getElementById("select_rounds").value);
+        const aiKey = document.getElementById("select_ai").value;
+        
+        document.getElementById("round_counter").innerText = currentRound;
+        document.getElementById("max_rounds_text").innerText = `/ ${maxRounds}`;
+        document.getElementById("player_score").innerText = "0";
+        document.getElementById("ai_score").innerText = "0";
+        document.getElementById("player_last_move").innerHTML = `Last Move: <span class="font-medium text-slate-300">-</span>`;
+        document.getElementById("ai_last_move").innerHTML = `Last Move: <span class="font-medium text-slate-300">-</span>`;
+
+        document.getElementById("ai_strategy_badge").innerText = STRATEGIES[aiKey].name;
+        document.getElementById("ai_profile_title").innerText = STRATEGIES[aiKey].name;
+        document.getElementById("ai_profile_desc").innerText = STRATEGIES[aiKey].desc;
+
+        document.getElementById("status_text").innerText = "Your Move";
+        document.getElementById("message_area").innerText = `New game against ${STRATEGIES[aiKey].name}. Make your choice.`;
+
+        document.getElementById("btn_cooperate").disabled = false;
+        document.getElementById("btn_defect").disabled = false;
+        document.getElementById("btn_undo").disabled = true;
+
+        renderHistoryTable();
+    }
+
+    // Play Single Turn
+    function playTurn(playerChoice) {
+        if (currentRound > maxRounds) return;
+
+        const aiKey = document.getElementById("select_ai").value;
+        const aiChoice = STRATEGIES[aiKey].getMove(playerHistory, aiHistory);
+
+        // Calculate Payoffs & Select Outcome Melody
+        let pPayoff = 0;
+        let aiPayoff = 0;
+        let outcomeMelody = 'mutual_reward';
+
+        if (playerChoice === 'C' && aiChoice === 'C') {
+            pPayoff = PAYOFFS.R;
+            aiPayoff = PAYOFFS.R;
+            outcomeMelody = 'mutual_reward';
+        } else if (playerChoice === 'C' && aiChoice === 'D') {
+            pPayoff = PAYOFFS.S;
+            aiPayoff = PAYOFFS.T;
+            outcomeMelody = 'exploited';
+        } else if (playerChoice === 'D' && aiChoice === 'C') {
+            pPayoff = PAYOFFS.T;
+            aiPayoff = PAYOFFS.S;
+            outcomeMelody = 'temptation';
+        } else {
+            pPayoff = PAYOFFS.P;
+            aiPayoff = PAYOFFS.P;
+            outcomeMelody = 'punishment';
+        }
+
+        // Update totals
+        playerScore += pPayoff;
+        aiScore += aiPayoff;
+        playerHistory.push(playerChoice);
+        aiHistory.push(aiChoice);
+
+        // UI Updates
+        document.getElementById("player_score").innerText = playerScore;
+        document.getElementById("ai_score").innerText = aiScore;
+
+        const pMoveText = playerChoice === 'C' ? '<span class="text-emerald-400 font-bold">Cooperate (C)</span>' : '<span class="text-rose-400 font-bold">Defect (D)</span>';
+        const aiMoveText = aiChoice === 'C' ? '<span class="text-emerald-400 font-bold">Cooperate (C)</span>' : '<span class="text-rose-400 font-bold">Defect (D)</span>';
+
+        document.getElementById("player_last_move").innerHTML = `Last Move: ${pMoveText}`;
+        document.getElementById("ai_last_move").innerHTML = `Last Move: ${aiMoveText}`;
+
+        document.getElementById("message_area").innerText = `Round ${currentRound}: You played ${playerChoice}, AI played ${aiChoice}. Payoffs: +${pPayoff} / +${aiPayoff}`;
+
+        renderHistoryTable();
+
+        currentRound++;
+        document.getElementById("btn_undo").disabled = false;
+
+        if (currentRound > maxRounds) {
+            endMatch();
+        } else {
+            document.getElementById("round_counter").innerText = currentRound;
+            // Play outcome melody (faster tempo if auto-playing)
+            playMelody(outcomeMelody, isAutoPlaying ? 0.55 : 1);
+        }
+    }
+
+    // End Game Handler
+    function endMatch() {
+        document.getElementById("btn_cooperate").disabled = true;
+        document.getElementById("btn_defect").disabled = true;
+
+        if (isAutoPlaying) toggleAutoPlay();
+
+        let resultMsg = "";
+        if (playerScore > aiScore) {
+            resultMsg = `🏆 Match Finished: You won by ${playerScore - aiScore} points!`;
+            playMelody('victory');
+        } else if (aiScore > playerScore) {
+            resultMsg = `🤝 Match Finished: AI won by ${aiScore - playerScore} points.`;
+            playMelody('defeat');
+        } else {
+            resultMsg = `⚖️ Match Finished: It's a draw! (${playerScore} - ${aiScore})`;
+            playMelody('defeat');
+        }
+
+        document.getElementById("status_text").innerText = "Match Over";
+        document.getElementById("message_area").innerText = resultMsg;
+    }
+
+    // Undo Turn
+    function undoMove() {
+        if (playerHistory.length === 0) return;
+
+        playerHistory.pop();
+        aiHistory.pop();
+        currentRound--;
+
+        playerScore = 0;
+        aiScore = 0;
+        for (let i = 0; i < playerHistory.length; i++) {
+            const p = playerHistory[i];
+            const a = aiHistory[i];
+            if (p === 'C' && a === 'C') { playerScore += PAYOFFS.R; aiScore += PAYOFFS.R; }
+            else if (p === 'C' && a === 'D') { playerScore += PAYOFFS.S; aiScore += PAYOFFS.T; }
+            else if (p === 'D' && a === 'C') { playerScore += PAYOFFS.T; aiScore += PAYOFFS.S; }
+            else { playerScore += PAYOFFS.P; aiScore += PAYOFFS.P; }
+        }
+
+        document.getElementById("round_counter").innerText = currentRound;
+        document.getElementById("player_score").innerText = playerScore;
+        document.getElementById("ai_score").innerText = aiScore;
+
+        document.getElementById("btn_cooperate").disabled = false;
+        document.getElementById("btn_defect").disabled = false;
+
+        if (playerHistory.length === 0) {
+            document.getElementById("player_last_move").innerHTML = `Last Move: <span class="font-medium text-slate-300">-</span>`;
+            document.getElementById("ai_last_move").innerHTML = `Last Move: <span class="font-medium text-slate-300">-</span>`;
+            document.getElementById("btn_undo").disabled = true;
+        } else {
+            const lastP = playerHistory[playerHistory.length - 1];
+            const lastA = aiHistory[aiHistory.length - 1];
+            document.getElementById("player_last_move").innerHTML = `Last Move: ${lastP === 'C' ? 'Cooperate' : 'Defect'}`;
+            document.getElementById("ai_last_move").innerHTML = `Last Move: ${lastA === 'C' ? 'Cooperate' : 'Defect'}`;
+        }
+
+        renderHistoryTable();
+        document.getElementById("message_area").innerText = `Undid round. Now on round ${currentRound}.`;
+    }
+
+    // Render History Log Table
+    function renderHistoryTable() {
+        const tbody = document.getElementById("history_tbody");
+        if (playerHistory.length === 0) {
+            tbody.innerHTML = `<tr id="empty_history_row"><td colspan="5" class="px-3 py-4 text-center text-slate-500 italic">No turns played yet.</td></tr>`;
+            return;
+        }
+
+        let html = "";
+        for (let i = playerHistory.length - 1; i >= 0; i--) {
+            const p = playerHistory[i];
+            const a = aiHistory[i];
+            let pPay = 0, aPay = 0;
+            let outcomeLabel = "";
+
+            if (p === 'C' && a === 'C') { pPay = PAYOFFS.R; aPay = PAYOFFS.R; outcomeLabel = '<span class="text-emerald-400">Mutual Reward</span>'; }
+            else if (p === 'C' && a === 'D') { pPay = PAYOFFS.S; aPay = PAYOFFS.T; outcomeLabel = '<span class="text-rose-400">Player Exploited</span>'; }
+            else if (p === 'D' && a === 'C') { pPay = PAYOFFS.T; aPay = PAYOFFS.S; outcomeLabel = '<span class="text-amber-400">Player Exploited AI</span>'; }
+            else { pPay = PAYOFFS.P; aPay = PAYOFFS.P; outcomeLabel = '<span class="text-slate-400">Mutual Punishment</span>'; }
+
+            html += `
+                <tr class="hover:bg-slate-800/40">
+                    <td class="px-3 py-2 font-mono text-slate-400">${i + 1}</td>
+                    <td class="px-3 py-2 font-medium ${p === 'C' ? 'text-emerald-400' : 'text-rose-400'}">${p === 'C' ? 'Cooperate' : 'Defect'}</td>
+                    <td class="px-3 py-2 font-medium ${a === 'C' ? 'text-emerald-400' : 'text-rose-400'}">${a === 'C' ? 'Cooperate' : 'Defect'}</td>
+                    <td class="px-3 py-2 font-mono">${pPay} / ${aPay}</td>
+                    <td class="px-3 py-2 text-[11px]">${outcomeLabel}</td>
+                </tr>
+            `;
+        }
+        tbody.innerHTML = html;
+    }
+
+    // Toggle Auto Play
+    function toggleAutoPlay() {
+        const btn = document.getElementById("btn_autoplay");
+        if (isAutoPlaying) {
+            clearInterval(autoPlayInterval);
+            autoPlayInterval = null;
+            isAutoPlaying = false;
+            btn.innerText = "⚡ Auto: Off";
+        } else {
+            if (currentRound > maxRounds) resetMatch();
+            isAutoPlaying = true;
+            btn.innerText = "⚡ Auto: On";
+            autoPlayInterval = setInterval(() => {
+                if (currentRound > maxRounds) {
+                    toggleAutoPlay();
+                    return;
+                }
+                const autoDecision = Math.random() < 0.6 ? 'C' : 'D';
+                playTurn(autoDecision);
+            }, 350);
+        }
+    }
+
+    // Tournament Simulation Engine
+    function runTournament() {
+        playMelody('tournament');
+
+        const keys = Object.keys(STRATEGIES);
+        const numRounds = 50;
+        const scoresMatrix = {};
+        const totalScores = {};
+
+        keys.forEach(k1 => {
+            scoresMatrix[k1] = {};
+            totalScores[k1] = 0;
+            keys.forEach(k2 => scoresMatrix[k1][k2] = 0);
+        });
+
+        for (let i = 0; i < keys.length; i++) {
+            for (let j = i; j < keys.length; j++) {
+                const s1 = keys[i];
+                const s2 = keys[j];
+
+                let h1 = [], h2 = [];
+                let p1Score = 0, p2Score = 0;
+
+                for (let r = 0; r < numRounds; r++) {
+                    const m1 = STRATEGIES[s1].getMove(h2, h1);
+                    const m2 = STRATEGIES[s2].getMove(h1, h2);
+
+                    let p1 = 0, p2 = 0;
+                    if (m1 === 'C' && m2 === 'C') { p1 = PAYOFFS.R; p2 = PAYOFFS.R; }
+                    else if (m1 === 'C' && m2 === 'D') { p1 = PAYOFFS.S; p2 = PAYOFFS.T; }
+                    else if (m1 === 'D' && m2 === 'C') { p1 = PAYOFFS.T; p2 = PAYOFFS.S; }
+                    else { p1 = PAYOFFS.P; p2 = PAYOFFS.P; }
+
+                    p1Score += p1;
+                    p2Score += p2;
+                    h1.push(m1);
+                    h2.push(m2);
+                }
+
+                scoresMatrix[s1][s2] = (p1Score / numRounds).toFixed(2);
+                scoresMatrix[s2][s1] = (p2Score / numRounds).toFixed(2);
+
+                totalScores[s1] += p1Score / numRounds;
+                if (s1 !== s2) totalScores[s2] += p2Score / numRounds;
+            }
+        }
+
+        const matrixTable = document.getElementById("tournament_matrix_table");
+        let tbodyHtml = "";
+
+        keys.forEach(rowKey => {
+            tbodyHtml += `<tr class="hover:bg-slate-800/40"><td class="p-2 font-bold text-left text-amber-300 border-r border-slate-800">${rowKey}</td>`;
+            keys.forEach(colKey => {
+                const val = scoresMatrix[rowKey][colKey];
+                tbodyHtml += `<td class="p-2 font-mono">${val}</td>`;
+            });
+            tbodyHtml += `</tr>`;
+        });
+        matrixTable.querySelector("tbody").innerHTML = tbodyHtml;
+
+        const sortedLeaderboard = keys.map(k => ({
+            key: k,
+            name: STRATEGIES[k].name,
+            score: (totalScores[k] / keys.length).toFixed(2)
+        })).sort((a, b) => b.score - a.score);
+
+        const lbDiv = document.getElementById("tournament_leaderboard");
+        let lbHtml = "";
+
+        sortedLeaderboard.forEach((item, index) => {
+            let medal = "🥇";
+            if (index === 1) medal = "🥈";
+            if (index === 2) medal = "🥉";
+            if (index > 2) medal = `#${index + 1}`;
+
+            lbHtml += `
+                <div class="glass-card p-3 rounded-xl flex justify-between items-center border border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <span class="text-base font-bold w-6 text-center">${medal}</span>
+                        <div>
+                            <div class="font-bold text-xs text-slate-100">${item.name} (${item.key})</div>
+                            <div class="text-[10px] text-slate-400">${STRATEGIES[item.key].desc}</div>
+                        </div>
+                    </div>
+                    <div class="text-right font-mono font-bold text-amber-400 text-sm">
+                        ${item.score} <span class="text-[10px] font-normal text-slate-500">pts/rnd</span>
+                    </div>
+                </div>
+            `;
+        });
+
+        lbDiv.innerHTML = lbHtml;
+    }
+</script>
+</body>
+</html>
