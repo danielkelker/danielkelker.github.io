@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guess the Number!</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background-color: #f4f4f9;
+            color: #333;
+            margin-top: 10vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            display: inline-block;
+        }
+        input[type="number"] {
+            padding: 10px;
+            font-size: 16px;
+            width: 150px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            margin-right: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #message {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Guess the Number!</h1>
+        <p>I am thinking of a number between 1 and 100.</p>
+        
+        <div>
+            <input type="number" id="guessInput" placeholder="Enter your guess" autofocus>
+            <button id="guessBtn">Guess</button>
+        </div>
+        
+        <p id="message"></p>
+    </div>
+
+    <script>
+        let targetNumber;
+        let attempts;
+        
+        // --- SOUND EFFECTS ENGINE (Web Audio API) ---
+        // Initialize Audio Context
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Helper function to generate a tone
+        function playTone(frequency, type, duration, volume = 0.1) {
+            // Browsers pause audio context until user interacts; resume it if needed
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.type = type; // 'sine', 'square', 'sawtooth', 'triangle'
+            oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+            
+            // Fade out the sound so it doesn't click
+            gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        // Specific Sound Triggers
+        function playWinSound() {
+            // A happy major chord arpeggio
+            playTone(440, 'sine', 0.2); // A4
+            setTimeout(() => playTone(554.37, 'sine', 0.2), 100); // C#5
+            setTimeout(() => playTone(659.25, 'sine', 0.3), 200); // E5
+            setTimeout(() => playTone(880, 'sine', 0.6), 300); // A5
+        }
+
+        function playWrongSound() {
+            // A gentle, low "bloop"
+            playTone(200, 'triangle', 0.3, 0.2);
+        }
+
+        function playErrorSound() {
+            // An abrupt double-buzz for bad inputs
+            playTone(150, 'sawtooth', 0.15, 0.05);
+            setTimeout(() => playTone(100, 'sawtooth', 0.2, 0.05), 150);
+        }
+        // --------------------------------------------
+
+        function initGame() {
+            targetNumber = Math.floor(Math.random() * 100) + 1;
+            attempts = 0;
+            const inputField = document.getElementById('guessInput');
+            inputField.value = '';
+            inputField.focus(); 
+        }
+
+        function checkGuess() {
+            const inputField = document.getElementById('guessInput');
+            const messageField = document.getElementById('message');
+            const guess = parseInt(inputField.value);
+
+            if (isNaN(guess) || guess < 1 || guess > 100) {
+                playErrorSound();
+                messageField.textContent = "Please enter a valid number between 1 and 100.";
+                messageField.style.color = "red";
+                inputField.focus();
+                return;
+            }
+
+            attempts++;
+
+            if (guess === targetNumber) {
+                playWinSound();
+                messageField.innerHTML = `🎉 Congratulations! You guessed it in ${attempts} attempts. A new number has been chosen!`;
+                messageField.style.color = "green";
+                initGame(); 
+            } else if (guess < targetNumber) {
+                playWrongSound();
+                messageField.textContent = "Too low! Try a higher number.";
+                messageField.style.color = "orange";
+                inputField.value = '';
+                inputField.focus(); 
+            } else {
+                playWrongSound();
+                messageField.textContent = "Too high! Try a lower number.";
+                messageField.style.color = "orange";
+                inputField.value = '';
+                inputField.focus(); 
+            }
+        }
+
+        document.getElementById('guessBtn').addEventListener('click', checkGuess);
+        
+        document.getElementById('guessInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkGuess();
+            }
+        });
+
+        initGame();
+    </script>
+
+</body>
+</html>
