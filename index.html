@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>Repository Contents | danielkelker.github.io</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #183a55; background: #d9f1ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: linear-gradient(145deg, #d9f1ff 0%, #bde5fc 100%); }
+    main { width: min(960px, calc(100% - 32px)); margin: 56px auto; }
+    header { padding: 4px 4px 25px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -.04em; }
+    p { line-height: 1.5; margin: 0; }
+    .subtitle { color: #385c76; }
+    .panel { overflow: hidden; background: rgba(255,255,255,.93); border: 1px solid #a9d5f0; border-radius: 18px; box-shadow: 0 14px 34px rgba(27, 91, 140, .11); }
+    .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 20px; border-bottom: 1px solid #d6eaf7; }
+    input { min-width: 180px; flex: 1; font: inherit; border: 1px solid #a9cbe0; border-radius: 9px; padding: 11px 12px; background: white; color: #183a55; }
+    button { font: inherit; border: 0; border-radius: 9px; padding: 11px 17px; color: white; background: #146ba4; cursor: pointer; font-weight: 600; }
+    button:hover { background: #0e5484; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #e99c27; outline-offset: 2px; }
+    .status { padding: 15px 20px 8px; color: #42667f; font-size: .93rem; }
+    ul { list-style: none; padding: 0 12px 12px; margin: 0; }
+    li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 10px; border-bottom: 1px solid #e4f0f8; overflow-wrap: anywhere; }
+    li:last-child { border-bottom: none; }
+    .icon { flex: 0 0 22px; text-align: center; }
+    li a { color: #08639d; font-weight: 600; text-decoration: none; }
+    li a:hover { text-decoration: underline; }
+    small { color: #55738a; display: block; margin-top: 3px; }
+    .empty { padding: 24px 20px 35px; color: #42667f; }
+    footer { margin: 20px 4px; font-size: .9rem; color: #456a83; }
+    footer a { color: #095e90; }
+    @media (max-width: 550px) { main { margin: 25px auto; } .controls { padding: 14px; } button { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>📁 Repository Contents</h1>
+      <p class="subtitle">Browse files in <strong>danielkelker/danielkelker.github.io</strong></p>
+    </header>
+    <section class="panel" aria-label="Repository file browser">
+      <div class="controls">
+        <input id="filter" type="search" placeholder="Search files and folders…" aria-label="Search repository files">
+        <button id="refresh" type="button">Refresh list</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Loading repository contents…</p>
+      <ul id="files"></ul>
+      <p id="empty" class="empty" hidden>No matching files found.</p>
+    </section>
+    <footer>Files are loaded live from the public <a href="https://github.com/danielkelker/danielkelker.github.io" target="_blank" rel="noopener noreferrer">GitHub repository</a>.</footer>
+  </main>
+  <script>
+    const owner = 'danielkelker';
+    const repo = 'danielkelker.github.io';
+    const repoURL = `https://github.com/${owner}/${repo}`;
+    const apiURL = `https://api.github.com/repos/${owner}/${repo}`;
+    const pagesURL = `https://${owner}.github.io/`;
+    const filesList = document.getElementById('files');
+    const status = document.getElementById('status');
+    const filter = document.getElementById('filter');
+    const empty = document.getElementById('empty');
+    let entries = [];
+    let defaultBranch = 'main';
+
+    function render() {
+      filesList.replaceChildren();
+      const query = filter.value.trim().toLowerCase();
+      const matching = entries.filter(item => item.path.toLowerCase().includes(query));
+      const fragment = document.createDocumentFragment();
+      for (const item of matching) {
+        const row = document.createElement('li');
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = item.type === 'tree' ? '📁' : '📄';
+        icon.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('div');
+        const link = document.createElement('a');
+        const encodedPath = item.path.split('/').map(encodeURIComponent).join('/');
+        link.textContent = item.path;
+        if (item.type === 'tree') {
+          link.href = `${repoURL}/tree/${encodeURIComponent(defaultBranch)}/${encodedPath}`;
+        } else if (/\.html?$/i.test(item.path) && !item.path.startsWith('.')) {
+          link.href = `${pagesURL}${encodedPath}`;
+        } else {
+          link.href = `${repoURL}/blob/${encodeURIComponent(defaultBranch)}/${encodedPath}`;
+        }
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const detail = document.createElement('small');
+        detail.textContent = item.type === 'tree' ? 'Folder' : 'File';
+        text.append(link, detail);
+        row.append(icon, text);
+        fragment.append(row);
+      }
+      filesList.append(fragment);
+      empty.hidden = matching.length !== 0;
+      status.textContent = `${matching.length} item${matching.length === 1 ? '' : 's'} shown${query ? ' (filtered)' : ''}`;
+    }
+
+    async function loadFiles() {
+      filesList.replaceChildren();
+      empty.hidden = true;
+      status.textContent = 'Loading repository contents…';
+      try {
+        const metadataResponse = await fetch(apiURL, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!metadataResponse.ok) throw new Error(metadataResponse.status === 404 ? 'Repository not found or not public.' : `GitHub returned HTTP ${metadataResponse.status}.`);
+        const metadata = await metadataResponse.json();
+        defaultBranch = metadata.default_branch;
+        const treeResponse = await fetch(`${apiURL}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!treeResponse.ok) throw new Error(`GitHub returned HTTP ${treeResponse.status}.`);
+        const tree = await treeResponse.json();
+        entries = (tree.tree || []).filter(item => item.type === 'blob' || item.type === 'tree')
+          .sort((a, b) => (a.type === b.type ? a.path.localeCompare(b.path) : a.type === 'tree' ? -1 : 1));
+        render();
+        if (tree.truncated) status.textContent += ' (GitHub limited this listing.)';
+      } catch (error) {
+        entries = [];
+        status.textContent = `Unable to load files: ${error.message}`;
+        empty.hidden = false;
+        empty.textContent = 'Check that the repository exists and is public, then try Refresh list. GitHub API rate limits can also cause temporary errors.';
+      }
+    }
+    filter.addEventListener('input', render);
+    document.getElementById('refresh').addEventListener('click', loadFiles);
+    loadFiles();
+  </script>
+</body>
+</html>
